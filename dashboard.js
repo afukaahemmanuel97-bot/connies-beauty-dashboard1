@@ -14,7 +14,7 @@
     });
   }
   function toast(msg, err) {
-    var t = $("toast");
+    var t = $("dash-toast");
     t.textContent = msg;
     t.classList.toggle("error", !!err);
     t.classList.add("show");
@@ -42,41 +42,47 @@
 
   /* ---------- login ---------- */
   function showApp() {
-    $("gate").hidden = true;
-    $("app").hidden = false;
-    $("modeLine").textContent = CB.cloudEnabled()
-      ? "Live from the online sheet · updates every 20 seconds"
-      : "Showing applications saved on this device only (connect Google Sheets to see everyone's — see SETUP.md)";
+    $("dash-gate").hidden = true;
+    $("dash-app").hidden = false;
+    $("dash-modeLine").textContent = CB.cloudEnabled()
+      ? "Live from the online database · same list on every device · updates every 20 seconds"
+      : "Showing applications saved on this device only (online storage is not connected — see SETUP.md)";
     load();
     clearInterval(timer);
     timer = setInterval(load, 20000);
   }
 
   function tryLogin(p, silent) {
-    $("gateErr").textContent = "";
-    if (!CB.cloudEnabled()) {
-      if (!silent) $("gateErr").textContent = "Shared storage is not connected yet. The dashboard will open after the CEO connects the online sheet.";
-      return Promise.resolve();
+    $("dash-gateErr").textContent = "";
+    if (CB.cloudEnabled()) {
+      return CB.fetchCloud(p).then(function () {
+        pin = p; sessionStorage.setItem("cb-pin", p); showApp();
+      }).catch(function (e) {
+        if (!silent) $("dash-gateErr").textContent = e && e.message === "unauthorized" ? "Wrong PIN." :
+          e && e.message === "storage-not-configured" ? "Online storage is not set up yet. Follow SETUP.md (step 1)." :
+          "Could not reach the online storage. Check your internet.";
+      });
     }
-    return CB.fetchCloud(p).then(function () {
+    if (p === String(cfg.DASHBOARD_PIN)) {
       pin = p; sessionStorage.setItem("cb-pin", p); showApp();
-    }).catch(function (e) {
-      if (!silent) $("gateErr").textContent = e && e.message === "unauthorized" ? "Wrong PIN." : "Could not reach the online sheet. Check your internet.";
-    });
+    } else if (!silent) {
+      $("dash-gateErr").textContent = "Wrong PIN.";
+    }
+    return Promise.resolve();
   }
 
-  $("gateForm").addEventListener("submit", function (e) {
+  $("dash-gateForm").addEventListener("submit", function (e) {
     e.preventDefault();
-    tryLogin($("pinInput").value.trim());
+    tryLogin($("dash-pinInput").value.trim());
   });
-  $("lockBtn").addEventListener("click", function () {
+  $("dash-lockBtn").addEventListener("click", function () {
     sessionStorage.removeItem("cb-pin");
     clearInterval(timer);
     pin = "";
-    $("app").hidden = true;
-    $("gate").hidden = false;
-    $("pinInput").value = "";
-    $("pinInput").focus();
+    $("dash-app").hidden = true;
+    $("dash-gate").hidden = false;
+    $("dash-pinInput").value = "";
+    $("dash-pinInput").focus();
   });
   var saved = sessionStorage.getItem("cb-pin");
   if (saved) tryLogin(saved, true);
@@ -98,15 +104,16 @@
   }
 
   function load() {
-    if (!CB.cloudEnabled()) { items = []; render(); return; }
+    var local = CB.listLocal();
+    if (!CB.cloudEnabled()) { items = merge(local, []); render(); return; }
     CB.fetchCloud(pin).then(function (cloud) {
-      items = cloud; render();
+      items = merge(local, cloud); render();
     }).catch(function () {
-      items = []; render();
-      toast("Couldn't reach the online sheet. No application data was shown.", true);
+      items = merge(local, []); render();
+      toast("Couldn't reach the online database – showing the copy saved on this device.", true);
     });
   }
-  $("refreshBtn").addEventListener("click", function () { load(); toast("Refreshed."); });
+  $("dash-refreshBtn").addEventListener("click", function () { load(); toast("Refreshed."); });
   window.addEventListener("storage", function (e) { if (e.key === "connies-submissions-v1" && pin) load(); });
 
   /* ---------- render ---------- */
@@ -126,14 +133,14 @@
 
   var COURSES = ["Makeup", "Braidal Hair Styling", "Frontal installations", "Wig Making", "Drawsring Ponytail", "Wig Revamping", "Hair Bleaching", "Hair Coloring"];
   (function () {
-    var sel = $("courseFilter");
+    var sel = $("dash-courseFilter");
     COURSES.forEach(function (c) { var o = document.createElement("option"); o.textContent = c; sel.appendChild(o); });
   })();
 
   function filtered() {
-    var q = $("search").value.trim().toLowerCase();
-    var st = $("statusFilter").value;
-    var co = $("courseFilter").value;
+    var q = $("dash-search").value.trim().toLowerCase();
+    var st = $("dash-statusFilter").value;
+    var co = $("dash-courseFilter").value;
     return items.filter(function (x) {
       if (st && (x.status || "Pending") !== st) return false;
       if (co && (x.courses || []).indexOf(co) < 0) return false;
@@ -153,21 +160,21 @@
       if (t >= startWeek) week++;
       if ((x.status || "Pending") === "Pending") pending++; else signed++;
     });
-    $("stats").innerHTML =
+    $("dash-stats").innerHTML =
       '<div class="stat"><b>' + items.length + "</b><span>Total applications</span></div>" +
       '<div class="stat"><b>' + today + "</b><span>Today · " + week + " in last 7 days</span></div>" +
       '<div class="stat warn"><b>' + pending + "</b><span>Waiting for CEO signature</span></div>" +
       '<div class="stat ok"><b>' + signed + "</b><span>Signed by CEO</span></div>";
 
-    bars($("chartCourses"), counts(items, function (x) { return x.courses; }));
-    bars($("chartShift"), counts(items, function (x) { return x.shift; }));
-    bars($("chartDuration"), counts(items, function (x) { return x.duration; }));
+    bars($("dash-chartCourses"), counts(items, function (x) { return x.courses; }));
+    bars($("dash-chartShift"), counts(items, function (x) { return x.shift; }));
+    bars($("dash-chartDuration"), counts(items, function (x) { return x.duration; }));
 
     var rows = filtered();
-    $("empty").hidden = rows.length > 0;
-    if (!rows.length && items.length) $("empty").textContent = "No applications match your search.";
-    else if (!items.length) $("empty").textContent = "No applications yet. They will appear here as soon as someone submits the form.";
-    $("rows").innerHTML = rows.map(function (x) {
+    $("dash-empty").hidden = rows.length > 0;
+    if (!rows.length && items.length) $("dash-empty").textContent = "No applications match your search.";
+    else if (!items.length) $("dash-empty").textContent = "No applications yet. They will appear here as soon as someone submits the form.";
+    $("dash-rows").innerHTML = rows.map(function (x) {
       var status = x.status || "Pending";
       var initial = esc((x.name || "?").trim().charAt(0).toUpperCase());
       return '<tr data-id="' + esc(x.formno) + '">' +
@@ -181,11 +188,11 @@
         '<td><span class="badge ' + (status === "Pending" ? "pending" : "signed") + '">' + esc(status) + "</span></td></tr>";
     }).join("");
   }
-  ["search", "statusFilter", "courseFilter"].forEach(function (id) { $(id).addEventListener("input", render); });
+  ["dash-search", "dash-statusFilter", "dash-courseFilter"].forEach(function (id) { $(id).addEventListener("input", render); });
 
   /* ---------- detail dialog ---------- */
-  var dlg = $("detail");
-  $("rows").addEventListener("click", function (e) {
+  var dlg = $("dash-detail");
+  $("dash-rows").addEventListener("click", function (e) {
     var tr = e.target.closest("tr");
     if (tr) openDetail(tr.getAttribute("data-id"));
   });
@@ -195,7 +202,7 @@
     if (!x) return;
     var status = x.status || "Pending";
     var wa = waNumber(x.mobile);
-    $("dlgBody").innerHTML =
+    $("dash-dlgBody").innerHTML =
       '<div class="dlg-head">' +
         (x.thumb ? '<img class="dlg-photo" alt="" src="' + esc(x.thumb) + '">' : '<div class="dlg-photo">No photo</div>') +
         "<div><h3>" + esc(x.name || "-") + '</h3><div class="fno">Form No: ' + esc(x.formno) + " · " + esc(fmtDate(x.submittedAt)) + "</div>" +
@@ -216,21 +223,21 @@
         "<dt>Address</dt><dd>" + esc(x.emAddress || "-") + "</dd>" +
         "<dt>Telephone</dt><dd>" + esc(x.emTel || "-") + "</dd></dl>" +
       '<div class="dlg-actions">' +
-        '<button class="btn primary" id="dToggle" type="button">' + (status === "Pending" ? "Mark as signed by CEO" : "Mark as pending") + "</button>" +
+        '<button class="btn primary" id="dash-dToggle" type="button">' + (status === "Pending" ? "Mark as signed by CEO" : "Mark as pending") + "</button>" +
         (wa ? '<a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/' + wa + '">WhatsApp applicant</a>' : "") +
         '<span class="spacer"></span>' +
-        '<button class="btn danger" id="dDelete" type="button">Delete</button>' +
-        '<button class="btn ghost" id="dClose" type="button">Close</button></div>';
+        '<button class="btn danger" id="dash-dDelete" type="button">Delete</button>' +
+        '<button class="btn ghost" id="dash-dClose" type="button">Close</button></div>';
     dlg.showModal();
 
-    $("dClose").onclick = function () { dlg.close(); };
-    $("dToggle").onclick = function () {
+    $("dash-dClose").onclick = function () { dlg.close(); };
+    $("dash-dToggle").onclick = function () {
       var next = status === "Pending" ? "Signed by CEO" : "Pending";
       CB.setStatus(id, next, pin);
       x.status = next; x.updatedAt = new Date().toISOString();
       dlg.close(); render(); toast("Marked as " + next + ".");
     };
-    $("dDelete").onclick = function () {
+    $("dash-dDelete").onclick = function () {
       if (!confirm("Delete the application of " + (x.name || id) + "? This cannot be undone.")) return;
       CB.remove(id, pin);
       items = items.filter(function (i) { return i.formno !== id; });
@@ -240,8 +247,8 @@
   dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
 
   /* ---------- export / print ---------- */
-  $("printBtn").addEventListener("click", function () { window.print(); });
-  $("csvBtn").addEventListener("click", function () {
+  $("dash-printBtn").addEventListener("click", function () { window.print(); });
+  $("dash-csvBtn").addEventListener("click", function () {
     var cols = [["formno", "Form No"], ["submittedAt", "Submitted"], ["status", "Status"], ["name", "Name"], ["dob", "Date of Birth"], ["address", "Address"],
       ["mobile", "Mobile"], ["tel", "Tel"], ["email", "Email"], ["shift", "Shift"], ["courses", "Courses"], ["duration", "Duration"],
       ["emName", "Emergency Name"], ["emRel", "Relationship"], ["emAddress", "Emergency Address"], ["emTel", "Emergency Tel"]];
@@ -261,4 +268,5 @@
     a.download = "applications.csv";
     document.body.appendChild(a); a.click(); a.remove();
   });
+  window.CBDash = { refresh: function () { if (pin) load(); else { var p = $("dash-pinInput"); if (p) p.focus(); } } };
 })();

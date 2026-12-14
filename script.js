@@ -325,11 +325,32 @@
       return recordSubmission().then(function (r) {
         if (!r || !r.local && !r.cloud) { toast("Could not save the application. Please try again.", true); return; }
         toast(CB.cloudEnabled()
-          ? "Submitted. The CEO has been notified and it is on the dashboard."
+          ? "Submitted. It is now on the dashboard."
           : "Submitted. It is now on the dashboard (this device).");
       });
     });
   });
+
+  /* ---------- switch between Form and Dashboard ---------- */
+  var formView = document.getElementById("formView");
+  var dashView = document.getElementById("dashView");
+  var tabForm = document.getElementById("tabForm");
+  var tabDash = document.getElementById("tabDash");
+  var topActions = document.querySelector(".topbar .actions");
+  function showView(name) {
+    var dash = name === "dash";
+    formView.hidden = dash;
+    dashView.hidden = !dash;
+    topActions.hidden = dash;
+    tabForm.classList.toggle("active", !dash);
+    tabDash.classList.toggle("active", dash);
+    window.scrollTo(0, 0);
+    if (dash && window.CBDash) window.CBDash.refresh();
+    try { history.replaceState(null, "", dash ? "#dashboard" : location.pathname + location.search); } catch (e) {}
+  }
+  tabForm.addEventListener("click", function () { showView("form"); });
+  tabDash.addEventListener("click", function () { showView("dash"); });
+  if (location.hash === "#dashboard") showView("dash");
 
   /* ---------- print ---------- */
   printBtn.addEventListener("click", function () { window.print(); });

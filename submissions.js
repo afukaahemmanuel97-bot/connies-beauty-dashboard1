@@ -35,9 +35,7 @@ window.CB = (function () {
       list.unshift(rec);
     }
     var okLocal = writeLocal(list);
-    var cloudRec = {}; // the photo thumbnail stays on this device
-    Object.keys(rec).forEach(function (k) { if (k !== "thumb") cloudRec[k] = rec[k]; });
-    return post({ action: "save", record: cloudRec }).then(function (okCloud) {
+    return post({ action: "save", record: rec }).then(function (okCloud) {
       return { local: okLocal, cloud: okCloud, isNew: i < 0 };
     });
   }

@@ -8,16 +8,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Lora:wght@400;500;600&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
-<script src="intro.js" defer></script>
+<link rel="stylesheet" href="dashboard.css">
 </head>
-<body class="intro-active">
-
-<div class="welcome-intro" id="welcomeIntro" role="status" aria-live="polite" aria-label="Opening Connie's Beauty_Gh">
-  <div class="intro-ripple" aria-hidden="true"></div>
-  <div class="intro-seal" aria-hidden="true"><span>C</span><span>B</span></div>
-  <p class="intro-name">Connie's Beauty_Gh</p>
-  <p class="intro-tagline">Excellence In Beauty</p>
-</div>
+<body>
 
 <header class="topbar no-print">
   <div class="topbar-inner">
@@ -25,6 +18,10 @@
       <strong>Connie's Beauty_Gh</strong>
       <span>Online Admission Form</span>
     </div>
+    <nav class="tabs no-print" aria-label="Views">
+      <button type="button" class="tab active" id="tabForm">Application form</button>
+      <button type="button" class="tab" id="tabDash">Dashboard</button>
+    </nav>
     <div class="actions">
       <a class="btn ghost" href="dashboard.html">Dashboard</a>
       <button type="button" class="btn ghost" id="resetBtn">New applicant</button>
@@ -34,7 +31,7 @@
   </div>
 </header>
 
-<main class="page">
+<main class="page" id="formView">
   <ol class="steps no-print">
     <li><b>1.</b> Fill in the form below</li>
     <li><b>2.</b> Click <em>Save as PDF</em></li>
@@ -162,11 +159,76 @@
   <p class="footnote no-print">Signatures and dates are left blank so they can be signed by hand after printing.</p>
 </main>
 
+<section id="dashView" hidden>
+<!-- PIN screen -->
+<div class="gate" id="dash-gate">
+  <form class="gate-card" id="dash-gateForm">
+    <h1>Connie's Beauty_Gh</h1>
+    <p>Applications dashboard</p>
+    <input type="password" id="dash-pinInput" inputmode="numeric" autocomplete="current-password" placeholder="Enter PIN" required>
+    <button class="btn primary" type="submit">Open dashboard</button>
+    <p class="gate-err" id="dash-gateErr" role="alert"></p>
+  </form>
+</div>
+
+<div class="app" id="dash-app" hidden>
+  <header class="top">
+    <div>
+      <h1>Applications Dashboard</h1>
+      <p id="dash-modeLine" class="sub"></p>
+    </div>
+    <div class="top-actions">
+      <button class="btn ghost" id="dash-refreshBtn" type="button">Refresh</button>
+      <button class="btn ghost" id="dash-csvBtn" type="button">Export CSV</button>
+      <button class="btn ghost" id="dash-printBtn" type="button">Print list</button>
+      <button class="btn ghost" id="dash-lockBtn" type="button">Lock</button>
+    </div>
+  </header>
+
+  <section class="stats" id="dash-stats"></section>
+
+  <section class="charts">
+    <div class="card"><h2>Courses requested</h2><div id="dash-chartCourses"></div></div>
+    <div class="card"><h2>Shift</h2><div id="dash-chartShift"></div><h2 class="mt">Duration</h2><div id="dash-chartDuration"></div></div>
+  </section>
+
+  <section class="card table-card">
+    <div class="toolbar">
+      <input type="search" id="dash-search" placeholder="Search name, phone, form no…">
+      <select id="dash-statusFilter">
+        <option value="">All statuses</option>
+        <option>Pending</option>
+        <option>Signed by CEO</option>
+      </select>
+      <select id="dash-courseFilter"><option value="">All courses</option></select>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Form No</th><th>Applicant</th><th>Mobile</th><th>Courses</th><th>Shift</th><th>Duration</th><th>Submitted</th><th>Status</th></tr>
+        </thead>
+        <tbody id="dash-rows"></tbody>
+      </table>
+    </div>
+    <p class="empty" id="dash-empty" hidden>No applications yet. They will appear here as soon as someone submits the form.</p>
+  </section>
+</div>
+
+<!-- detail dialog -->
+<dialog id="dash-detail">
+  <div class="dlg" id="dash-dlgBody"></div>
+</dialog>
+
+
+<div class="toast" id="dash-toast" role="status" aria-live="polite"></div>
+</section>
+
 <div class="toast no-print" id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script src="config.js"></script>
 <script src="submissions.js"></script>
 <script src="script.js"></script>
+<script src="dashboard.js"></script>
 </body>
 </html>
