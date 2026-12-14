@@ -3,8 +3,19 @@
  * Every device reads and writes the same applications through this one endpoint.
  * Needs a free Upstash Redis database connected to the Vercel project (see SETUP.md).
  */
-const URL_ENV = () => process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const TOKEN_ENV = () => process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+// Finds the database connection even if Vercel added a prefix (e.g. STORAGE_KV_REST_API_URL).
+function conn() {
+  const e = process.env;
+  let url = e.KV_REST_API_URL || e.UPSTASH_REDIS_REST_URL || "";
+  let token = e.KV_REST_API_TOKEN || e.UPSTASH_REDIS_REST_TOKEN || "";
+  for (const k of Object.keys(e)) {
+    if (!url && /(REST_API_URL|REST_URL)$/.test(k) && /^https?:\/\//.test(e[k] || "")) url = e[k];
+    if (!token && /(REST_API_TOKEN|REST_TOKEN)$/.test(k) && !/READ_ONLY/.test(k)) token = e[k];
+  }
+  return { url: url.trim(), token: token.trim() };
+}
+const URL_ENV = () => conn().url;
+const TOKEN_ENV = () => conn().token;
 const PIN = () => String(process.env.DASHBOARD_PIN || "1234");
 const HASH = "cb:submissions";
 
@@ -51,6 +62,16 @@ async function readBody(req) {
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   const send = (obj, code) => res.status(code || 200).json(obj);
+
+  const wantsCheck = req.method === "GET" && String((req.query && req.query.check) || new URL(req.url, "http://x").searchParams.get("check") || "") === "1";
+  if (wantsCheck) {
+    const names = Object.keys(process.env).filter((k) => /REDIS|KV_|UPSTASH|STORAGE|DASHBOARD_PIN/.test(k));
+    let reach = "not tried";
+    if (URL_ENV() && TOKEN_ENV()) {
+      try { reach = (await redis(["PING"])) === "PONG" ? "connected OK" : "unexpected reply"; } catch (e) { reach = "connection failed: " + String(e.message || e).slice(0, 120); }
+    }
+    return send({ api: "running", databaseUrlFound: !!URL_ENV(), databaseTokenFound: !!TOKEN_ENV(), databaseStatus: reach, pinSet: !!process.env.DASHBOARD_PIN, settingNamesSeen: names });
+  }
 
   if (!URL_ENV() || !TOKEN_ENV()) return send({ ok: false, error: "storage-not-configured" });
 
